@@ -1,0 +1,61 @@
+services:
+  postgres_db:
+    image: postgres:15-alpine
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: password123
+      POSTGRES_DB: pedidos_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  nodo_a:
+    build:
+      context: ./backend
+    container_name: nodo_backend_a
+    environment:
+      DATABASE_URL: postgresql://admin:password123@postgres_db:5432/pedidos_db
+      NODE_NAME: Nodo_A
+    depends_on:
+      - postgres_db
+    expose:
+      - "5000"
+
+  nodo_b:
+    build:
+      context: ./backend
+    container_name: nodo_backend_b
+    environment:
+      DATABASE_URL: postgresql://admin:password123@postgres_db:5432/pedidos_db
+      NODE_NAME: Nodo_B
+    depends_on:
+      - postgres_db
+    expose:
+      - "5000"
+
+  frontend_app:
+    build:
+      context: ./frontend
+    container_name: frontend_app
+    expose:
+      - "3000"
+    depends_on:
+      - nodo_a
+      - nodo_b
+
+  nginx_balancer:
+    image: nginx:alpine
+    container_name: nginx_balancer
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - nodo_a
+      - nodo_b
+      - frontend_app
+
+volumes:
+  postgres_data:
+    driver: local
